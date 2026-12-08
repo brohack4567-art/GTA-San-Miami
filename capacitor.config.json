@@ -1,0 +1,8 @@
+{
+  "appId": "com.sanmiami.game",
+  "appName": "GTA San Miami",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
