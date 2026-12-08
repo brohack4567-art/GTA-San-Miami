@@ -60,10 +60,53 @@ for(let i=-6;i<=6;i++){
  }
 }
 
+// Stylized articulated 3D player character with separate animated limbs
 const player=new THREE.Group();scene.add(player);
-const body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.9,3,6),mat(0x273c60));body.position.y=1.1;player.add(body);
-const head=new THREE.Mesh(new THREE.SphereGeometry(.32,8,6),mat(0xc98f69));head.position.y=1.95;player.add(head);
+const skin=mat(0xb87955), shirt=mat(0x18a6a0), pants=mat(0x26344b), shoes=mat(0x171b22), hair=mat(0x20202a);
+function sphere(parent,x,y,z,sx,sy,sz,material){
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),material);
+ mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);parent.add(mesh);return mesh;
+}
+function capsuleSegment(parent,a,b,r1,r2,material){
+ const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start);
+ const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,delta.length(),8),material);
+ mesh.position.copy(start).add(end).multiplyScalar(.5);
+ mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+ parent.add(mesh);return mesh;
+}
+const torso=new THREE.Group();torso.position.y=1.35;player.add(torso);
+capsuleSegment(torso,[0,-.36,0],[0,.35,0],.27,.34,shirt);
+sphere(torso,0,.36,0,.34,.18,.23,shirt);
+const neck=sphere(torso,0,.55,0,.11,.15,.11,skin);
+const headGroup=new THREE.Group();headGroup.position.set(0,.82,0);torso.add(headGroup);
+sphere(headGroup,0,0,0,.25,.31,.24,skin);
+sphere(headGroup,0,.19,-.025,.255,.13,.25,hair);
+sphere(headGroup,-.235,.06,0,.055,.19,.23,hair);
+sphere(headGroup,.235,.06,0,.055,.19,.23,hair);
+sphere(headGroup,-.09,.015,.215,.025,.025,.018,mat(0x171717));
+sphere(headGroup,.09,.015,.215,.025,.025,.018,mat(0x171717));
+const leftArm=new THREE.Group(),rightArm=new THREE.Group();
+leftArm.position.set(-.38,.35,0);rightArm.position.set(.38,.35,0);torso.add(leftArm,rightArm);
+function makeArm(p){
+ capsuleSegment(p,[0,0,0],[0,-.36,0],.105,.085,shirt);
+ sphere(p,0,-.39,0,.09,.1,.09,skin);
+ capsuleSegment(p,[0,-.39,0],[0,-.72,.015],.075,.055,skin);
+ sphere(p,0,-.76,.02,.075,.09,.07,skin);
+}
+makeArm(leftArm);makeArm(rightArm);
+const leftLeg=new THREE.Group(),rightLeg=new THREE.Group();
+leftLeg.position.set(-.17,-.36,0);rightLeg.position.set(.17,-.36,0);torso.add(leftLeg,rightLeg);
+function makeLeg(p){
+ capsuleSegment(p,[0,0,0],[0,-.43,0],.145,.115,pants);
+ sphere(p,0,-.44,0,.12,.13,.12,pants);
+ capsuleSegment(p,[0,-.44,0],[0,-.83,.015],.105,.075,pants);
+ sphere(p,0,-.87,.08,.12,.09,.2,shoes);
+}
+makeLeg(leftLeg);makeLeg(rightLeg);
+const playerShadow=new THREE.Mesh(new THREE.CircleGeometry(.52,16),new THREE.MeshBasicMaterial({color:0x18232b,transparent:true,opacity:.22,depthWrite:false}));
+playerShadow.rotation.x=-Math.PI/2;playerShadow.position.y=.025;player.add(playerShadow);
 player.position.set(0,0,0);
+let walkPhase=0, movingAmount=0;
 
 const car=new THREE.Group();scene.add(car);
 box(car,0,.75,0,2.2,.75,4.1,mat(0xe94e67,.55));
@@ -101,6 +144,7 @@ function update(dt){
   car.position.z=THREE.MathUtils.clamp(car.position.z,-60,60);
  }else{
   const mag=Math.hypot(move.x,move.y);
+  movingAmount=THREE.MathUtils.damp(movingAmount,mag>.08?1:0,10,dt);
   if(mag>.05){
    const forward=new THREE.Vector3(Math.sin(heading),0,Math.cos(heading));
    const right=new THREE.Vector3(forward.z,0,-forward.x);
@@ -108,6 +152,14 @@ function update(dt){
    player.position.addScaledVector(dir,5.2*dt);
    player.rotation.y=Math.atan2(dir.x,dir.z);
   }
+  walkPhase += dt*(movingAmount>0.1?10:2.2);
+  const stride=Math.sin(walkPhase)*.62*movingAmount;
+  leftLeg.rotation.x=stride;rightLeg.rotation.x=-stride;
+  leftArm.rotation.x=-stride*.72;rightArm.rotation.x=stride*.72;
+  leftArm.rotation.z=-.08;rightArm.rotation.z=.08;
+  torso.position.y=1.35+Math.abs(Math.sin(walkPhase*2))*.045*movingAmount;
+  torso.rotation.z=move.x*.08;
+  headGroup.rotation.y=Math.sin(walkPhase*.5)*.025;
   jumpV-=17*dt;jumpY=Math.max(0,jumpY+jumpV*dt);if(jumpY===0)jumpV=0;
   player.position.y=jumpY;
   player.position.x=THREE.MathUtils.clamp(player.position.x,-60,60);player.position.z=THREE.MathUtils.clamp(player.position.z,-60,60);
